@@ -1,0 +1,2 @@
+# Backticks in single quotes are Markdown here, and `export NAME= OTHER=x` clears NAME on purpose.
+disable=SC2016,SC1007

@@ -1,0 +1,96 @@
+name: PatternGuard Check
+description: Shows which C# types in a pull request are out of your team's layout order, and how to fix them.
+author: Amerilytics
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  license-key:
+    description: A PatternGuard Team license key. Store it as a secret.
+    required: false
+    default: ''
+  files:
+    description: "'changed' checks only the C# files the pull request or push changes. 'all' checks every C# file."
+    required: false
+    default: changed
+  paths:
+    description: Folders or files to check, one per line, relative to the working directory. The default is everything.
+    required: false
+    default: .
+  working-directory:
+    description: The folder to run in, relative to the workspace. Change it when you check out into a subfolder.
+    required: false
+    default: .
+  solution:
+    description: The solution file or folder, when it is not in the working directory or a folder above it.
+    required: false
+    default: ''
+  layouts:
+    description: Layout files to use instead of the ones in .patternguard/layouts, one per line.
+    required: false
+    default: ''
+  check-configuration:
+    description: "'true' also checks your PatternGuard layout and configuration files."
+    required: false
+    default: 'false'
+  check-conventions:
+    description: "'true' also checks that .patternguard/conventions.md, the instructions for AI assistants, is up to date."
+    required: false
+    default: 'false'
+  fail-on-problems:
+    description: "'false' shows the problems but lets the step pass."
+    required: false
+    default: 'true'
+  version:
+    description: The version of PatternGuard.Cli to use. The default is the newest release.
+    required: false
+    default: ''
+
+outputs:
+  result:
+    description: "'passed', 'problems', 'skipped' or 'error'."
+    value: ${{ steps.check.outputs.result || steps.plan.outputs.result }}
+  types-out-of-order:
+    description: How many types are out of layout order.
+    value: ${{ steps.check.outputs.types-out-of-order || '0' }}
+
+runs:
+  using: composite
+  steps:
+    - id: plan
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/scripts/plan.sh"
+      env:
+        PG_LICENSE_KEY: ${{ inputs.license-key }}
+        PG_FILES: ${{ inputs.files }}
+        PG_PATHS: ${{ inputs.paths }}
+        PG_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        PG_CHECK_CONFIGURATION: ${{ inputs.check-configuration }}
+        PG_CHECK_CONVENTIONS: ${{ inputs.check-conventions }}
+        PG_FAIL_ON_PROBLEMS: ${{ inputs.fail-on-problems }}
+        PG_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        PG_IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name }}
+
+    # Only for a machine without the .NET SDK. GitHub's own machines have it.
+    - if: steps.plan.outputs.run == 'true' && steps.plan.outputs.needs-dotnet == 'true'
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: 10.0.x
+
+    - id: check
+      if: steps.plan.outputs.run == 'true'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/scripts/check.sh"
+      env:
+        PATTERNGUARD_LICENSE_KEY: ${{ inputs.license-key || env.PATTERNGUARD_LICENSE_KEY }}
+        PG_FILES: ${{ steps.plan.outputs.files }}
+        PG_FILE_LIST: ${{ steps.plan.outputs.file-list }}
+        PG_PATHS: ${{ inputs.paths }}
+        PG_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        PG_SOLUTION: ${{ inputs.solution }}
+        PG_LAYOUTS: ${{ inputs.layouts }}
+        PG_CHECK_CONFIGURATION: ${{ inputs.check-configuration }}
+        PG_CHECK_CONVENTIONS: ${{ inputs.check-conventions }}
+        PG_FAIL_ON_PROBLEMS: ${{ inputs.fail-on-problems }}
+        PG_VERSION: ${{ inputs.version }}
