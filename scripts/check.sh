@@ -22,6 +22,15 @@ install_tool() {
   [ -x "$tool" ] || [ -x "$tool.exe" ] || stop "PatternGuard.Cli could not be installed from NuGet. The log above says why."
 }
 
+# The installed tool is its own program and looks for .NET only in the standard places, which GitHub's Macs do not use.
+# Point it at the .NET that installed it.
+find_dotnet() {
+  [ -z "${DOTNET_ROOT:-}" ] || return
+  local place='s/^Microsoft\.NETCore\.App .* \[\(.*\)[\\/]shared[\\/]Microsoft\.NETCore\.App\]$/\1/p' folder
+  folder=$(cd "$RUNNER_TEMP" && dotnet --list-runtimes | tr -d '\r' | sed -n "$place" | tail -n 1)
+  [ -z "$folder" ] || export DOTNET_ROOT=$folder
+}
+
 common_options=()
 [ -n "$PG_SOLUTION" ] && common_options+=(--solution "$PG_SOLUTION")
 layout_options=()
@@ -139,6 +148,7 @@ write_summary() {
 }
 
 install_tool
+find_dotnet
 enter_working_directory
 configuration_problems=()
 stale=0

@@ -41,7 +41,7 @@ jobs:
           TOOL: ${{ runner.temp }}
         run: |
           [ "$OUTCOME" = failure ]
-          "$TOOL/patternguard-tool-newest/patternguard" --version
+          grep 'needs PatternGuard Team' "$TOOL/patternguard-errors.log"
 
   lint:
     runs-on: ubuntu-latest

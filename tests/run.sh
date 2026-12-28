@@ -17,6 +17,11 @@ mkdir "$root/bin"
 cat > "$root/bin/dotnet" <<'STUB'
 #!/usr/bin/env bash
 if [ "$1" = --list-sdks ]; then [ -n "${STUB_NO_SDK:-}" ] || echo "10.0.100 [/sdk]"; exit 0; fi
+if [ "$1" = --list-runtimes ]; then
+  echo "Microsoft.AspNetCore.App 10.0.0 [/my dotnet/shared/Microsoft.AspNetCore.App]"
+  printf '%s\r\n' "Microsoft.NETCore.App 10.0.0 [${STUB_RUNTIMES:-/my dotnet/shared/Microsoft.NETCore.App}]"
+  exit 0
+fi
 [ -n "${STUB_INSTALL_FAILS:-}" ] && { echo "NU1101: no such package"; exit 1; }
 while [ $# -gt 0 ]; do
   case $1 in --tool-path) folder=$2 ;; --version) echo "version $2" >> "$STUB_LOG" ;; esac
@@ -28,6 +33,7 @@ STUB
 cat > "$root/bin/tool" <<'STUB'
 #!/usr/bin/env bash
 echo "run $*" >> "$STUB_LOG"
+echo "root $DOTNET_ROOT." >> "$STUB_LOG"
 [ -n "${STUB_EXIT:-}" ] && { echo "error: ${STUB_MESSAGE:-failed}" >&2; exit "$STUB_EXIT"; }
 command=$1; shift
 case $command in
@@ -87,7 +93,7 @@ defaults() {
   export GITHUB_EVENT_NAME=pull_request GITHUB_SHA=$merge GITHUB_ACTOR=someone
   export PG_LICENSE_KEY=PG1.key PG_FILES=changed PG_PATHS=. PG_WORKING_DIRECTORY=. PG_SOLUTION= PG_LAYOUTS= PG_VERSION=
   export PG_CHECK_CONFIGURATION=false PG_CHECK_CONVENTIONS=false PG_FAIL_ON_PROBLEMS=true PG_BASE=$first PG_IS_FORK=false
-  unset PATTERNGUARD_LICENSE_KEY PG_FILE_LIST
+  unset PATTERNGUARD_LICENSE_KEY PG_FILE_LIST DOTNET_ROOT
 }
 original_path=$PATH
 
@@ -211,6 +217,12 @@ defaults; checkout "$merge" 1; export PG_FAIL_ON_PROBLEMS=no; act
 expect "an unknown true/false value is refused" 2 error ''
 defaults; checkout "$merge" 1; export STUB_NO_SDK=1; act
 says "a machine without the SDK asks for it" 'needs-dotnet=true' "$root/output"
+defaults; checkout "$merge" 1; act
+says "the tool is told where .NET is" 'root /my dotnet.' "$STUB_LOG"
+defaults; checkout "$merge" 1; export STUB_RUNTIMES='C:\Program Files\dotnet\shared\Microsoft.NETCore.App'; act
+says "  on Windows too" 'root C:\Program Files\dotnet.' "$STUB_LOG"
+defaults; checkout "$merge" 1; export DOTNET_ROOT=/chosen; act
+says "  unless the machine already says" 'root /chosen.' "$STUB_LOG"
 defaults; checkout "$merge" 1; rm -rf "$root/work/.git"; act
 expect "not a git repository" 2 error ''
 
