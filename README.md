@@ -32,7 +32,7 @@ jobs:
 ```
 
 Only the files the pull request changes are checked, so you can start on an old codebase without fixing all of it first.
-It runs on Linux, Windows and macOS.
+It runs on Linux and Windows. It is meant to run on macOS too, but this version hasn't been confirmed there yet.
 
 ## Options
 
